@@ -88,7 +88,6 @@ jobs:
         remove-android: 'true'
         remove-haskell: 'true'
         remove-codeql: 'true'
-        remove-docker-images: 'true'
 
     - name: Setup environment, zram (90%) & runner protection
       run: |
