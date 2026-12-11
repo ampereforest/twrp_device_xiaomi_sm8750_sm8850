@@ -36,6 +36,10 @@ on:
         required: true
         default: "recovery"
 
+concurrency:
+  group: twrp-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -60,19 +64,37 @@ jobs:
           echo Device name: ${{ github.event.inputs.DEVICE_NAME }}
           echo Lunch target: ${{ github.event.inputs.LUNCH_TARGET }}
           echo Build target: ${{ github.event.inputs.BUILD_PARTITION }}.img
-          echo Build date: `date`
+          echo Build date: $(date -u)
           echo
           echo EOF
         } >> "$GITHUB_ENV"
-        echo BUILD_DATE=`date +%F` >> "$GITHUB_ENV"
+        echo "BUILD_DATE=$(date -u +%F)" >> "$GITHUB_ENV"
         echo "REPO_NAME=$(basename ${{ github.event.inputs.TWRP_MANIFEST_URL }})" >> "$GITHUB_ENV"
 
-    - name: Setup environment
+    - name: Free disk space & maximize build space
+      uses: easimon/maximize-build-space@master
+      with:
+        root-reserve-mb: 4096
+        swap-size-mb: 8192
+        remove-dotnet: 'true'
+        remove-android: 'true'
+        remove-haskell: 'true'
+        remove-codeql: 'true'
+        remove-docker-images: 'true'
+
+    - name: Setup environment & protect runner
       run: |
+        # Protect GitHub Actions runner processes from OOM killer & CPU starvation
+        for p in $(pgrep -f "Runner\.(Worker|Listener)" || true); do
+          echo -1000 | sudo tee "/proc/$p/oom_score_adj" >/dev/null || true
+          sudo renice -n -10 -p "$p" >/dev/null 2>&1 || true
+        done
+        # Reclaim extra unused runner toolchains
+        sudo rm -rf /usr/share/swift /usr/local/julia* /usr/local/share/boost /opt/az /usr/local/lib/node_modules || true
         export DEBIAN_FRONTEND=noninteractive
         sudo apt-get update -y
         sudo apt-get install -y --no-install-recommends \
-          bc bison build-essential curl flex git gnupg gperf \
+          bc bison build-essential ccache curl flex git gnupg gperf \
           liblz4-tool libssl-dev libxml2 libxml2-utils lzop python-is-python3 \
           rsync schedtool squashfs-tools xsltproc zip zlib1g-dev zstd zram-tools
         sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
@@ -80,25 +102,9 @@ jobs:
         git config --global user.name "${{ github.actor }}"
         git config --global user.email "${{ github.actor }}@users.noreply.github.com"
         git config --global color.ui false
-
-    - name: Cleanup
-      uses: rokibhasansagar/slimhub_actions@main
-
-    - name: Maximize build space
-      uses: easimon/maximize-build-space@master
-      with:
-        root-reserve-mb: 6144
-        swap-size-mb: 16384
-        remove-dotnet: 'true'
-        remove-android: 'true'
-        remove-haskell: 'true'
-        remove-codeql: 'true'
-
-    - name: Enable zram & check space
-      run: |
         sudo modprobe zram || true
         if [ -f /etc/default/zramswap ]; then
-          sudo sed -i 's/^#*PERCENT=.*/PERCENT=50/' /etc/default/zramswap
+          sudo sed -i 's/^#*PERCENT=.*/PERCENT=25/' /etc/default/zramswap
           sudo sed -i 's/^#*PRIORITY=.*/PRIORITY=1000/' /etc/default/zramswap
           sudo systemctl restart zramswap || true
         fi
@@ -106,19 +112,27 @@ jobs:
         free -h
         swapon --show || true
 
-    - name: Sync source
+    - name: Cache ccache
+      uses: actions/cache@v4
+      with:
+        path: ${{ github.workspace }}/.ccache
+        key: ccache-twrp-${{ github.sha }}
+        restore-keys: |
+          ccache-twrp-
+
+    - name: Fast shallow sync
       run: |
         repo init -u ${{ github.event.inputs.TWRP_MANIFEST_URL }} -b ${{ github.event.inputs.TWRP_MANIFEST_BRANCH }} --depth=1
-        (while true; do echo "Syncing source..."; sleep 60; done) &
+        (while true; do echo "$(date +%T) Syncing source..."; sleep 60; done) &
         TIP_PID=$!
-        repo sync -c -j$(nproc) --force-sync --no-clone-bundle --no-tags
+        repo sync -c --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune -j16
         kill $TIP_PID 2>/dev/null || true
         rm -rf .repo
         df -h . /
 
-    - name: Setup device
+    - name: Setup device tree
       run: |
-        git clone ${{ github.event.inputs.DEVICE_TREE_URL }} -b ${{ github.event.inputs.DEVICE_TREE_BRANCH }} device/${{ github.event.inputs.DEVICE_PATH }}
+        git clone --depth=1 ${{ github.event.inputs.DEVICE_TREE_URL }} -b ${{ github.event.inputs.DEVICE_TREE_BRANCH }} device/${{ github.event.inputs.DEVICE_PATH }}
 
     - name: Generate build info
       run: |
@@ -129,27 +143,41 @@ jobs:
         if [ $? -eq 0 ]; then
           git log "$LAST_TAG"..HEAD --pretty=format:"- %h-%an: %s" >> INFO.txt
         else
-          git log --pretty=format:"- %h-%an: %s" >> INFO.txt
+          git log -n 10 --pretty=format:"- %h-%an: %s" >> INFO.txt
         fi
         cat INFO.txt
       working-directory: device/${{ github.event.inputs.DEVICE_PATH }}
 
-    - name: Build TWRP
+    - name: Build TWRP recoveryimage
       run: |
         source build/envsetup.sh
         export YARP_PLATFORM=sm8750
         export ALLOW_MISSING_DEPENDENCIES=true
-        export USE_CCACHE=0
-        export _JAVA_OPTIONS="-Xmx4g"
+        export USE_CCACHE=1
+        export CCACHE_EXEC=/usr/bin/ccache
+        export CCACHE_DIR="$PWD/.ccache"
+        export CCACHE_COMPRESS=1
+        export CCACHE_MAXSIZE=4G
+        export _JAVA_OPTIONS="-Xmx3g"
         export TMPDIR="$PWD/out/tmp"
-        mkdir -p "$TMPDIR"
+        mkdir -p "$TMPDIR" "$CCACHE_DIR"
+        ccache -M 4G
+        ccache -z
         lunch twrp_${{ env.LUNCH_TARGET }}
-        (while true; do echo "$(date +%T) Building TWRP..."; free -h; df -h . /; sleep 60; done) &
+        (while true; do echo "$(date +%T) Building recoveryimage..."; free -h; df -h . /; sleep 60; done) &
         TIP_PID=$!
-        m -j3 ${{ github.event.inputs.BUILD_PARTITION }}image
+        if command -v mka >/dev/null 2>&1; then
+          nice -n 10 mka ${{ github.event.inputs.BUILD_PARTITION }}image -j$(nproc --all) \
+            || nice -n 10 mka ${{ github.event.inputs.BUILD_PARTITION }}image -j2
+        else
+          nice -n 10 m ${{ github.event.inputs.BUILD_PARTITION }}image -j$(nproc --all) \
+            || nice -n 10 m ${{ github.event.inputs.BUILD_PARTITION }}image -j2
+        fi
         kill $TIP_PID 2>/dev/null || true
+        ccache -s || true
         ls -lh out/target/product/${{ github.event.inputs.DEVICE_NAME }}/${{ github.event.inputs.BUILD_PARTITION }}.img
-        mv out/target/product/${{ github.event.inputs.DEVICE_NAME }}/${{ github.event.inputs.BUILD_PARTITION }}.img out/target/product/${{ github.event.inputs.DEVICE_NAME }}/TWRP-3.7.1-16-${{ github.event.inputs.DEVICE_NAME }}-${{ env.BUILD_DATE }}.img
+        mv out/target/product/${{ github.event.inputs.DEVICE_NAME }}/${{ github.event.inputs.BUILD_PARTITION }}.img \
+           out/target/product/${{ github.event.inputs.DEVICE_NAME }}/TWRP-3.7.1-16-${{ github.event.inputs.DEVICE_NAME }}-${{ env.BUILD_DATE }}.img
 
     - name: Upload Build Artifact
       uses: actions/upload-artifact@v4
@@ -163,7 +191,7 @@ jobs:
     - name: Upload to Release
       uses: softprops/action-gh-release@v2
       with:
-        files: | 
+        files: |
           out/target/product/${{ github.event.inputs.DEVICE_NAME }}/TWRP-3.7.1-16-${{ github.event.inputs.DEVICE_NAME }}-${{ env.BUILD_DATE }}.img
         name: TWRP-3.7.1-16-${{ github.event.inputs.DEVICE_NAME }}-${{ env.BUILD_DATE }}-${{ github.run_id }}
         tag_name: ${{ env.BUILD_DATE }}-${{ github.run_id }}

@@ -468,6 +468,28 @@ if [ "$sdkver" -ge 26 ]; then
 						log_print 0 "$DEFAULTPROP update failed. Security Patch Level unchanged."
 					fi
 				fi
+				# Oplus/ColorOS ROMs override ro.vendor.build.security_patch (and OS/patch props)
+				# via /my_manifest/build.prop on system_root before vendor.keymint-qti starts.
+				if [ -f "$TEMPSYS/my_manifest/build.prop" ]; then
+					manifest_venpatch=$(grep -i -m 1 '^ro\.vendor\.build\.security_patch=' "$TEMPSYS/my_manifest/build.prop" | cut -f2 -d'=' -s)
+					if [ -n "$manifest_venpatch" ]; then
+						log_print 1 "Applying my_manifest vendor security patch override: $manifest_venpatch"
+						$setprop_bin "ro.vendor.build.security_patch" "$manifest_venpatch"
+						sed -i "s/ro.vendor.build.security_patch=.*/ro.vendor.build.security_patch=$manifest_venpatch/g" "/$DEFAULTPROP"
+					fi
+					manifest_syspatch=$(grep -i -m 1 '^ro\.build\.version\.security_patch=' "$TEMPSYS/my_manifest/build.prop" | cut -f2 -d'=' -s)
+					if [ -n "$manifest_syspatch" ]; then
+						log_print 1 "Applying my_manifest system security patch override: $manifest_syspatch"
+						$setprop_bin "ro.build.version.security_patch" "$manifest_syspatch"
+						sed -i "s/ro.build.version.security_patch=.*/ro.build.version.security_patch=$manifest_syspatch/g" "/$DEFAULTPROP"
+					fi
+					manifest_osver=$(grep -i -m 1 '^ro\.build\.version\.release=' "$TEMPSYS/my_manifest/build.prop" | cut -f2 -d'=' -s)
+					if [ -n "$manifest_osver" ]; then
+						log_print 1 "Applying my_manifest OS version override: $manifest_osver"
+						$setprop_bin "ro.build.version.release" "$manifest_osver"
+						sed -i "s/ro.build.version.release=.*/ro.build.version.release=$manifest_osver/g" "/$DEFAULTPROP"
+					fi
+				fi
 				finish
 			else
 				log_print 2 "Current vendor is Nougat or older. Skipping vendor security patch level setting..."

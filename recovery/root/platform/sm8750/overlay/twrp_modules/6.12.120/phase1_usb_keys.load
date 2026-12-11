@@ -25,4 +25,5 @@ phy-msm-m31-eusb2.ko
 wcd_usbss_i2c.ko
 fsa4480_i2c.ko
 phy-generic.ko
+eud.ko
 dwc3-msm.ko

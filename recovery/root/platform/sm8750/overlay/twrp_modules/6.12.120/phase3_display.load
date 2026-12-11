@@ -1,3 +1,7 @@
+qcom_stats.ko
+qcom_lpm.ko
+nvmem_qfprom.ko
+qfprom-sys.ko
 sync_fence.ko
 msm_hw_fence.ko
 msm_ext_display.ko

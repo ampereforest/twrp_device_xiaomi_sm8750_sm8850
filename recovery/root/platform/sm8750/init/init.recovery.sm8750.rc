@@ -30,10 +30,9 @@ on early-init
     exec u:r:recovery:s0 root root -- /system/bin/sh /platform/sm8750/early.sh
 
 on init
-    # Load 6.12.120 USB/Display/Keys/ADSP/eSE modules BEFORE late-init & USB UDC
-    # property triggers, then probe touch+haptics asynchronously in parallel.
-    exec u:r:recovery:s0 root root -- /system/bin/load-recovery-modules.sh core
-    start twrp.load-touch-haptics
+    # Load 6.12.120 USB (incl. eud.ko + dwc3-msm.ko) + Keys BEFORE late-init &
+    # on property:ro.boot.usbcontroller=* UDC triggers (avoids 10s init stall).
+    exec u:r:recovery:s0 root root -- /system/bin/load-recovery-modules.sh usb_keys
     # exec, not start: ro.twrp.weaver has to exist before the triggers that test it.
     exec u:r:recovery:s0 root root -- /system/bin/weaver-vendor.sh
     start vendor.boot-qti
@@ -59,7 +58,14 @@ on fs
     wait /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} 10
     mkdir /firmware 0755 root system
     mount vfat /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /firmware ro
-    mount none /firmware /vendor/firmware_mnt bind
+
+    # Load 6.12.120 ADSP/GLINK/eSE + Display (nvmem_qfprom + msm_drm) + touch core
+    # RIGHT AFTER force_sysfs_fallback=1 and /firmware mount so qcom_q6v5_pas boots
+    # adsp.mdt immediately via ueventd (/firmware/image/) and /dev/dri/card0 is ready
+    # before /system/bin/recovery starts. Do NOT bind /vendor/firmware_mnt here or
+    # wait-vendor.sh's umount /twrplib/.vendor fails with EBUSY (bound on twrp.vendor.visible=1).
+    exec u:r:recovery:s0 root root -- /system/bin/load-recovery-modules.sh display_adsp
+    start twrp.load-touch-haptics
 
     # Its SSD listener opens by-name/ssd, which ueventd may not have made yet.
     wait /dev/block/bootdevice/by-name/ssd 10
@@ -151,12 +157,9 @@ on property:twrp.variant.files_copied=1 && property:ro.twrp.weaver=mi && propert
     start odm.weaver_mi
 
 on property:twrp.modules.loaded=true
-    # Load ADSP firmware for PMIC
-    wait /sys/kernel/boot_adsp/boot
+    # Load ADSP firmware for PMIC (no-op if qcom_q6v5_pas already booted it cleanly)
+    wait /sys/kernel/boot_adsp/boot 2
     write /sys/kernel/boot_adsp/boot 1
-    # This make USB-OTG work
-    wait /sys/kernel/boot_adsp/ssr
-    write /sys/kernel/boot_adsp/ssr 1
     start vendor.wait-adsp
     setprop twrp.firmware.mounted true
 
