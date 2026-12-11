@@ -71,10 +71,18 @@ jobs:
         echo "BUILD_DATE=$(date -u +%F)" >> "$GITHUB_ENV"
         echo "REPO_NAME=$(basename ${{ github.event.inputs.TWRP_MANIFEST_URL }})" >> "$GITHUB_ENV"
 
-    - name: Free disk space & maximize build space
+    - name: Cleanup before maximizing build space
+      uses: rokibhasansagar/slimhub_actions@main
+
+    - name: Remove extra unused runner toolchains
+      run: |
+        sudo rm -rf /usr/share/swift /usr/local/julia* /usr/local/share/boost /opt/az /usr/local/lib/node_modules /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+        df -h /
+
+    - name: Maximize build space
       uses: easimon/maximize-build-space@master
       with:
-        root-reserve-mb: 4096
+        root-reserve-mb: 6144
         swap-size-mb: 8192
         remove-dotnet: 'true'
         remove-android: 'true'
@@ -82,17 +90,20 @@ jobs:
         remove-codeql: 'true'
         remove-docker-images: 'true'
 
-    - name: Setup environment & protect runner
+    - name: Setup environment, zram (90%) & runner protection
       run: |
         # Protect GitHub Actions runner processes from OOM killer & CPU starvation
         for p in $(pgrep -f "Runner\.(Worker|Listener)" || true); do
           echo -1000 | sudo tee "/proc/$p/oom_score_adj" >/dev/null || true
           sudo renice -n -10 -p "$p" >/dev/null 2>&1 || true
         done
-        # Reclaim extra unused runner toolchains
-        sudo rm -rf /usr/share/swift /usr/local/julia* /usr/local/share/boost /opt/az /usr/local/lib/node_modules || true
         export DEBIAN_FRONTEND=noninteractive
         sudo apt-get update -y
+        sudo apt-get install -y --no-install-recommends \
+          bc bison build-essential ccache curl flex git gnupg gperf \
+          liblz4-tool libssl-dev libxml2 libxml2-utils lzop python-is-python3 \
+          rsync schedtool squashfs-tools xsltproc zip zlib1g-dev zstd \
+          "linux-modules-extra-$(uname -r)" zram-tools || \
         sudo apt-get install -y --no-install-recommends \
           bc bison build-essential ccache curl flex git gnupg gperf \
           liblz4-tool libssl-dev libxml2 libxml2-utils lzop python-is-python3 \
@@ -102,15 +113,22 @@ jobs:
         git config --global user.name "${{ github.actor }}"
         git config --global user.email "${{ github.actor }}@users.noreply.github.com"
         git config --global color.ui false
-        sudo modprobe zram || true
+        # Enable high-priority 90% in-RAM zram (prevents SSD swap-thrash VM freeze during AOSP 16 lld/rustc)
+        sudo modprobe zram
         if [ -f /etc/default/zramswap ]; then
-          sudo sed -i 's/^#*PERCENT=.*/PERCENT=25/' /etc/default/zramswap
+          sudo sed -i 's/^#*PERCENT=.*/PERCENT=90/' /etc/default/zramswap
           sudo sed -i 's/^#*PRIORITY=.*/PRIORITY=1000/' /etc/default/zramswap
           sudo systemctl restart zramswap || true
         fi
-        df -h
-        free -h
+        if ! swapon --show | grep -q zram; then
+          ZDEV=$(sudo zramctl --find --size 14G --algorithm lz4 || sudo zramctl --find --size 14G)
+          sudo mkswap "$ZDEV"
+          sudo swapon -p 1000 "$ZDEV"
+        fi
+        zramctl || true
         swapon --show || true
+        free -h
+        df -h
 
     - name: Cache ccache
       uses: actions/cache@v4
@@ -127,7 +145,7 @@ jobs:
         TIP_PID=$!
         repo sync -c --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune -j16
         kill $TIP_PID 2>/dev/null || true
-        rm -rf .repo
+        rm -rf .repo prebuilts/clang/host/darwin-x86 prebuilts/rust/darwin-x86 prebuilts/go/darwin-x86 2>/dev/null || true
         df -h . /
 
     - name: Setup device tree
