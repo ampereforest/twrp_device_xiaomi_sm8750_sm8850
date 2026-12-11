@@ -38,7 +38,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -67,36 +67,42 @@ jobs:
         echo BUILD_DATE=`date +%F` >> "$GITHUB_ENV"
         echo "REPO_NAME=$(basename ${{ github.event.inputs.TWRP_MANIFEST_URL }})" >> "$GITHUB_ENV"
 
+    - name: Setup environment
+      run: |
+        export DEBIAN_FRONTEND=noninteractive
+        sudo apt-get update -y
+        sudo apt-get install -y --no-install-recommends \
+          bc bison build-essential ccache curl flex git gnupg gperf \
+          liblz4-tool libssl-dev libxml2 libxml2-utils lzop python-is-python3 \
+          rsync schedtool squashfs-tools xsltproc zip zlib1g-dev zstd
+        sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
+        sudo chmod a+rx /usr/local/bin/repo
+        git config --global user.name "${{ github.actor }}"
+        git config --global user.email "${{ github.actor }}@users.noreply.github.com"
+        git config --global color.ui false
+
     - name: Cleanup
       uses: rokibhasansagar/slimhub_actions@main
 
     - name: Maximize build space
       uses: easimon/maximize-build-space@master
+      with:
+        root-reserve-mb: 2048
+        swap-size-mb: 8192
+        remove-dotnet: 'true'
+        remove-android: 'true'
+        remove-haskell: 'true'
+        remove-codeql: 'true'
 
     - name: Setup ccache
       uses: hendrikmuhs/ccache-action@v1.2
       with:
         create-symlink: true
 
-    - name: Setup zram
+    - name: Check space & memory
       run: |
-        sudo apt-get update -y || true
-        sudo apt-get install -y linux-modules-extra-$(uname -r) zram-tools || sudo apt-get install -y zram-tools || true
-        sudo modprobe zram || true
-        if [ -f /etc/default/zramswap ]; then
-          sudo sed -i 's/^#PERCENT=50/PERCENT=90/' /etc/default/zramswap
-          sudo sed -i 's/^#PRIORITY=100/PRIORITY=1000/' /etc/default/zramswap
-          sudo systemctl restart zramswap || true
-        fi
-        zramctl || free -h
-
-    - name: Setup environment
-      run: |
-        export DEBIAN_FRONTEND=noninteractive
-        sudo apt update && sudo apt upgrade -y
-        sudo apt install repo -y
-        git config --global user.name ${{ github.actor }}
-        git config --global user.email ${{ github.actor }}@users.noreply.github.com
+        df -h
+        free -h
 
     - name: Sync source
       run: |
