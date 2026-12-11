@@ -164,14 +164,15 @@ jobs:
         ccache -M 4G
         ccache -z
         lunch twrp_${{ env.LUNCH_TARGET }}
+        renice -n 10 -p $$ >/dev/null 2>&1 || true
         (while true; do echo "$(date +%T) Building recoveryimage..."; free -h; df -h . /; sleep 60; done) &
         TIP_PID=$!
         if command -v mka >/dev/null 2>&1; then
-          nice -n 10 mka ${{ github.event.inputs.BUILD_PARTITION }}image -j$(nproc --all) \
-            || nice -n 10 mka ${{ github.event.inputs.BUILD_PARTITION }}image -j2
+          mka ${{ github.event.inputs.BUILD_PARTITION }}image -j$(nproc --all) \
+            || mka ${{ github.event.inputs.BUILD_PARTITION }}image -j2
         else
-          nice -n 10 m ${{ github.event.inputs.BUILD_PARTITION }}image -j$(nproc --all) \
-            || nice -n 10 m ${{ github.event.inputs.BUILD_PARTITION }}image -j2
+          m ${{ github.event.inputs.BUILD_PARTITION }}image -j$(nproc --all) \
+            || m ${{ github.event.inputs.BUILD_PARTITION }}image -j2
         fi
         kill $TIP_PID 2>/dev/null || true
         ccache -s || true
