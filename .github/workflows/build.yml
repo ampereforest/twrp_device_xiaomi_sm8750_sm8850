@@ -72,9 +72,9 @@ jobs:
         export DEBIAN_FRONTEND=noninteractive
         sudo apt-get update -y
         sudo apt-get install -y --no-install-recommends \
-          bc bison build-essential ccache curl flex git gnupg gperf \
+          bc bison build-essential curl flex git gnupg gperf \
           liblz4-tool libssl-dev libxml2 libxml2-utils lzop python-is-python3 \
-          rsync schedtool squashfs-tools xsltproc zip zlib1g-dev zstd
+          rsync schedtool squashfs-tools xsltproc zip zlib1g-dev zstd zram-tools
         sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
         sudo chmod a+rx /usr/local/bin/repo
         git config --global user.name "${{ github.actor }}"
@@ -87,22 +87,24 @@ jobs:
     - name: Maximize build space
       uses: easimon/maximize-build-space@master
       with:
-        root-reserve-mb: 2048
-        swap-size-mb: 8192
+        root-reserve-mb: 6144
+        swap-size-mb: 16384
         remove-dotnet: 'true'
         remove-android: 'true'
         remove-haskell: 'true'
         remove-codeql: 'true'
 
-    - name: Setup ccache
-      uses: hendrikmuhs/ccache-action@v1.2
-      with:
-        create-symlink: true
-
-    - name: Check space & memory
+    - name: Enable zram & check space
       run: |
+        sudo modprobe zram || true
+        if [ -f /etc/default/zramswap ]; then
+          sudo sed -i 's/^#*PERCENT=.*/PERCENT=50/' /etc/default/zramswap
+          sudo sed -i 's/^#*PRIORITY=.*/PRIORITY=1000/' /etc/default/zramswap
+          sudo systemctl restart zramswap || true
+        fi
         df -h
         free -h
+        swapon --show || true
 
     - name: Sync source
       run: |
@@ -110,7 +112,9 @@ jobs:
         (while true; do echo "Syncing source..."; sleep 60; done) &
         TIP_PID=$!
         repo sync -c -j$(nproc) --force-sync --no-clone-bundle --no-tags
-        kill $TIP_PID && exit 0
+        kill $TIP_PID 2>/dev/null || true
+        rm -rf .repo
+        df -h . /
 
     - name: Setup device
       run: |
@@ -135,17 +139,17 @@ jobs:
         source build/envsetup.sh
         export YARP_PLATFORM=sm8750
         export ALLOW_MISSING_DEPENDENCIES=true
-        export CCACHE_DIR=.ccache
-        export CCACHE_EXEC=$(command -v ccache)        
-        export CCACHE_MAXSIZE=5G
-        export USE_CCACHE=1
+        export USE_CCACHE=0
+        export _JAVA_OPTIONS="-Xmx4g"
+        export TMPDIR="$PWD/out/tmp"
+        mkdir -p "$TMPDIR"
         lunch twrp_${{ env.LUNCH_TARGET }}
-        (while true; do echo `date +%T` "Building TWRP..."; free -h; sleep 10; done) &
+        (while true; do echo "$(date +%T) Building TWRP..."; free -h; df -h . /; sleep 60; done) &
         TIP_PID=$!
-        m ${{ github.event.inputs.BUILD_PARTITION }}image
+        m -j3 ${{ github.event.inputs.BUILD_PARTITION }}image
+        kill $TIP_PID 2>/dev/null || true
         ls -lh out/target/product/${{ github.event.inputs.DEVICE_NAME }}/${{ github.event.inputs.BUILD_PARTITION }}.img
         mv out/target/product/${{ github.event.inputs.DEVICE_NAME }}/${{ github.event.inputs.BUILD_PARTITION }}.img out/target/product/${{ github.event.inputs.DEVICE_NAME }}/TWRP-3.7.1-16-${{ github.event.inputs.DEVICE_NAME }}-${{ env.BUILD_DATE }}.img
-        kill $TIP_PID && exit 0        
 
     - name: Upload Build Artifact
       uses: actions/upload-artifact@v4
