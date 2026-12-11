@@ -22,6 +22,11 @@ if [ -z "$chip" ]; then
     exit 0
 fi
 
+if ! grep -q "^cnss2 " /proc/modules 2>/dev/null; then
+    log "cnss2 not loaded, skipping WLAN driver load to keep dlkm unmounted"
+    exit 0
+fi
+
 mount_partition() {
     tries=0
     while [ ! -d "$1/lib/modules" ] && [ "$tries" -lt 100 ]; do

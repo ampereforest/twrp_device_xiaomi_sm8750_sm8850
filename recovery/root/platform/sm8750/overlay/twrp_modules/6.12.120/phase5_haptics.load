@@ -1,0 +1,16 @@
+mca_sysfs.ko
+mca_event.ko
+mca_log.ko
+mca_parse_dts.ko
+mca_platform_cp_class.ko
+mca_adsp_glink.ko
+mca_platform_buckchg_class.ko
+mca_protocol_class.ko
+mca_protocol_qc_class.ko
+mca_strategy_class.ko
+mca_hwid.ko
+charger_partition.ko
+mca_protocol_pd_class.ko
+mca_platform_bc12_class.ko
+mca_qcom_subpmic_proxy.ko
+qcom-hv-haptics.ko

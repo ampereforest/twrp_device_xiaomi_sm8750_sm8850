@@ -1,0 +1,11 @@
+sync_fence.ko
+msm_hw_fence.ko
+msm_ext_display.ko
+hdcp_qseecom_dlkm.ko
+synx-driver.ko
+msm-mmrm.ko
+qcom_va_minidump.ko
+smmu_proxy_dlkm.ko
+gh_irq_lend.ko
+drm_display_helper.ko
+msm_drm.ko
