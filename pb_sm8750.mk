@@ -18,11 +18,8 @@ PRODUCT_MANUFACTURER := Xiaomi
 PRODUCT_MODEL := Xiaomi 15
 
 # PitchBlack Recovery Project (PBRP-16.0) official version metadata
+# (vendor/pb/config/version.mk sets ro.pb.version & ro.modversion)
 -include vendor/pb/config/version.mk
-
-PRODUCT_PROPERTY_OVERRIDES += \
-    ro.pb.version=PBRP-4.0-16.0-dada \
-    ro.modversion=PBRP-16.0-dada
 
 # Theme alignment for 1200x2670 punch-hole display
 TW_STATUS_ICONS_ALIGN := center
