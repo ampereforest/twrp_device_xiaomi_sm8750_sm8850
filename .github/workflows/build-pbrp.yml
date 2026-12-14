@@ -171,9 +171,10 @@ jobs:
         rm -rf bootable/recovery
         git clone --depth=1 "$PBRP_RECOVERY_URL" -b "$PBRP_RECOVERY_BRANCH" bootable/recovery
 
-        # Clone official PitchBlack vendor_pb metadata (version.mk)
+        # Clone official PitchBlack vendor_pb metadata (keep config/version.mk; strip A14 soong/Android.mk/libfscrypt so A16 Soong/Kati stays clean)
         rm -rf vendor/pb
         git clone --depth=1 https://github.com/PitchBlackRecoveryProject/vendor_pb.git -b pb-14.0 vendor/pb
+        rm -rf vendor/pb/build vendor/pb/libfscrypt vendor/pb/dummy vendor/pb/Android.mk vendor/pb/sepolicy
         df -h . /
 
     - name: Setup device tree
