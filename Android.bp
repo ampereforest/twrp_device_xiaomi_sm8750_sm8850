@@ -16,3 +16,13 @@ cc_library_shared {
         "-Werror",
     ],
 }
+
+cc_binary {
+    name: "xiaomi_touch_dt2w",
+    recovery: true,
+    srcs: ["touch_dt2w/xiaomi_touch_dt2w.c"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+}

@@ -150,6 +150,7 @@ jobs:
     - name: Setup device tree
       run: |
         git clone --depth=1 ${{ github.event.inputs.DEVICE_TREE_URL }} -b ${{ github.event.inputs.DEVICE_TREE_BRANCH }} device/${{ github.event.inputs.DEVICE_PATH }}
+        python3 device/${{ github.event.inputs.DEVICE_PATH }}/scripts/patch_twrp16_dt2w.py bootable/recovery
 
     - name: Generate build info
       run: |

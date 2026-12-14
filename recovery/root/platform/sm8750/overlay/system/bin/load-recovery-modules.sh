@@ -218,6 +218,9 @@ case "$MODE" in
         load_one "xiaomi_touch.ko" || true
         load_one "synaptics_tcm2.ko" || true
         log "synaptics_tcm2 probe done at uptime $(cut -d' ' -f1 /proc/uptime)s"
+        if [ -x /system/bin/xiaomi_touch_dt2w ]; then
+            /system/bin/xiaomi_touch_dt2w >/dev/null 2>&1 && log "xiaomi_touch_dt2w armed (Touch_Doubletap_Mode=1)" || log "WARN xiaomi_touch_dt2w failed"
+        fi
 
         # Re-disable SDE encoder idle_pc AFTER recovery's ~3.9s cont_splash handoff
         # (sde_crtc_disable resets idle_pc_enabled=true at sde_crtc.c:6052).
