@@ -179,3 +179,11 @@ TW_LOAD_PREBUILT_MODULES_AT_FIRST := true
 # Linked to the running platform's CPU-0-0-0 zone by platform/<p>/early.sh.
 TW_CUSTOM_CPU_TEMP_PATH := "/dev/twrp_cpu_temp"
 TW_BACKUP_EXCLUSIONS := /data/fonts,/data/adb/ap,/data/adb/ksu
+
+# PitchBlack Recovery Project (PBRP-16.0) configuration
+PB_DISABLE_DEFAULT_DM_VERITY := true
+PB_DISABLE_DEFAULT_TREBLE_COMP := true
+PB_DISABLE_DEFAULT_PATCH_AVB2 := true
+PB_TORCH_PATH := "/sys/class/leds/led:torch_0"
+MAINTAINER := "ampereforest"
+TW_DEVICE_VERSION := "-dada"
