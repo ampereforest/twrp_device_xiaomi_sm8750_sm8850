@@ -140,7 +140,7 @@ TARGET_RECOVERY_DEVICE_MODULES += debuggerd
 RECOVERY_BINARY_SOURCE_FILES += $(TARGET_OUT_EXECUTABLES)/debuggerd
 TARGET_RECOVERY_DEVICE_MODULES += strace
 # Gives the SM8850 vibrator HAL the SM8750 instance name too (vibrator_alias/).
-TARGET_RECOVERY_DEVICE_MODULES += libvibrator_alias
+TARGET_RECOVERY_DEVICE_MODULES += libvibrator_alias xiaomi_touch_dt2w
 RECOVERY_BINARY_SOURCE_FILES += $(TARGET_OUT_EXECUTABLES)/strace
 # TW_INCLUDE_WIFI only compiles the WLAN pages in; the daemon the pages talk to
 # is this module (external/wpa_supplicant_8, stem wpa_supplicant), and nothing

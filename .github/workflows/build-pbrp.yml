@@ -14,6 +14,14 @@ on:
         description: "Base recovery manifest branch"
         required: true
         default: "twrp-16.0"
+      PBRP_RECOVERY_URL:
+        description: "Authentic PBRP 4.0 Android 16/17 bootable/recovery url (zero gui2/YARP)"
+        required: true
+        default: "https://github.com/ampereforest/android_bootable_recovery_pbrp"
+      PBRP_RECOVERY_BRANCH:
+        description: "Authentic PBRP recovery branch"
+        required: true
+        default: "pbrp-16.0"
       DEVICE_TREE_URL:
         description: "Device tree url"
         required: true
@@ -47,12 +55,14 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write
     steps:
     - name: Show build info
       run: |
         MANIFEST_URL="${{ github.event.inputs.MANIFEST_URL || 'https://github.com/TWRP-Test/platform_manifest_twrp_aosp' }}"
         MANIFEST_BRANCH="${{ github.event.inputs.MANIFEST_BRANCH || 'twrp-16.0' }}"
+        PBRP_RECOVERY_URL="${{ github.event.inputs.PBRP_RECOVERY_URL || 'https://github.com/ampereforest/android_bootable_recovery_pbrp' }}"
+        PBRP_RECOVERY_BRANCH="${{ github.event.inputs.PBRP_RECOVERY_BRANCH || 'pbrp-16.0' }}"
         DEVICE_TREE_URL="${{ github.event.inputs.DEVICE_TREE_URL || 'https://github.com/ampereforest/twrp_device_xiaomi_sm8750_sm8850' }}"
         DEVICE_TREE_BRANCH="${{ github.event.inputs.DEVICE_TREE_BRANCH || 'PBRP-16.0' }}"
         DEVICE_PATH="${{ github.event.inputs.DEVICE_PATH || 'xiaomi/sm8750' }}"
@@ -62,6 +72,8 @@ jobs:
         {
           echo "MANIFEST_URL=$MANIFEST_URL"
           echo "MANIFEST_BRANCH=$MANIFEST_BRANCH"
+          echo "PBRP_RECOVERY_URL=$PBRP_RECOVERY_URL"
+          echo "PBRP_RECOVERY_BRANCH=$PBRP_RECOVERY_BRANCH"
           echo "DEVICE_TREE_URL=$DEVICE_TREE_URL"
           echo "DEVICE_TREE_BRANCH=$DEVICE_TREE_BRANCH"
           echo "DEVICE_PATH=$DEVICE_PATH"
@@ -72,14 +84,15 @@ jobs:
         } >> "$GITHUB_ENV"
         {
           echo 'BUILD_INFO<<EOF'
-          echo "Recovery: PitchBlack Recovery Project (PBRP-16.0)"
+          echo
+          echo "PitchBlack Recovery Project (Authentic PBRP 4.0 XML UI, ZERO YARP/gui2)"
           echo "Base manifest: $MANIFEST_URL ($MANIFEST_BRANCH)"
+          echo "PBRP recovery: $PBRP_RECOVERY_URL ($PBRP_RECOVERY_BRANCH)"
           echo "Device tree: $DEVICE_TREE_URL ($DEVICE_TREE_BRANCH)"
-          echo "Device path: device/$DEVICE_PATH"
           echo "Lunch target: $LUNCH_TARGET"
-          echo "Output image: recovery_PBRP.img"
           echo "Build date: $(date -u)"
-          echo 'EOF'
+          echo
+          echo EOF
         } >> "$GITHUB_ENV"
 
     - name: Cleanup before maximizing build space
@@ -133,8 +146,6 @@ jobs:
           sudo mkswap "$ZDEV"
           sudo swapon -p 1000 "$ZDEV"
         fi
-        zramctl || true
-        swapon --show || true
         free -h
         df -h
 
@@ -142,12 +153,12 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ${{ github.workspace }}/.ccache
-        key: ccache-pbrp16-${{ github.sha }}
+        key: ccache-pbrp16-auth-${{ github.sha }}
         restore-keys: |
-          ccache-pbrp16-
+          ccache-pbrp16-auth-
           ccache-twrp-
 
-    - name: Fast shallow sync
+    - name: Fast shallow sync + swap bootable/recovery to authentic PBRP 4.0 + vendor_pb
       run: |
         repo init -u "$MANIFEST_URL" -b "$MANIFEST_BRANCH" --depth=1
         (while true; do echo "$(date +%T) Syncing source..."; sleep 60; done) &
@@ -155,14 +166,20 @@ jobs:
         repo sync -c --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune -j16
         kill $TIP_PID 2>/dev/null || true
         rm -rf .repo prebuilts/clang/host/darwin-x86 prebuilts/rust/darwin-x86 prebuilts/go/darwin-x86 2>/dev/null || true
+
+        # Replace bootable/recovery COMPLETELY with authentic PBRP 4.0 (classic XML UI, ZERO gui2/YARP)
+        rm -rf bootable/recovery
+        git clone --depth=1 "$PBRP_RECOVERY_URL" -b "$PBRP_RECOVERY_BRANCH" bootable/recovery
+
+        # Clone official PitchBlack vendor_pb metadata (version.mk)
+        rm -rf vendor/pb
+        git clone --depth=1 https://github.com/PitchBlackRecoveryProject/vendor_pb.git -b pb-14.0 vendor/pb
         df -h . /
 
-    - name: Setup device tree & apply PBRP-16.0 theme/branding
+    - name: Setup device tree
       run: |
         git clone --depth=1 "$DEVICE_TREE_URL" -b "$DEVICE_TREE_BRANCH" "device/$DEVICE_PATH"
-        python3 "device/$DEVICE_PATH/pbrp/apply_pbrp_branding.py" bootable/recovery
-        # Verify lunch product config
-        ls -la "device/$DEVICE_PATH/pb_sm8750.mk" "device/$DEVICE_PATH/AndroidProducts.mk"
+        ls -la "device/$DEVICE_PATH/pb_sm8750.mk" "device/$DEVICE_PATH/AndroidProducts.mk" "device/$DEVICE_PATH/touch_dt2w/xiaomi_touch_dt2w.c"
 
     - name: Generate build info
       run: |
@@ -172,7 +189,7 @@ jobs:
         cat INFO.txt
       working-directory: device/${{ env.DEVICE_PATH }}
 
-    - name: Build PBRP-16.0 recovery_PBRP.img
+    - name: Build authentic PBRP-16.0 recovery_PBRP.img
       run: |
         source build/envsetup.sh
         export YARP_PLATFORM=sm8750
@@ -189,7 +206,7 @@ jobs:
         ccache -z
         lunch "$LUNCH_TARGET"
         renice -n 10 -p $$ >/dev/null 2>&1 || true
-        (while true; do echo "$(date +%T) Building PBRP recoveryimage..."; free -h; df -h . /; sleep 60; done) &
+        (while true; do echo "$(date +%T) Building authentic PBRP recoveryimage..."; free -h; df -h . /; sleep 60; done) &
         TIP_PID=$!
         if command -v mka >/dev/null 2>&1; then
           mka "${BUILD_PARTITION}image" -j$(nproc --all) \
@@ -200,6 +217,29 @@ jobs:
         fi
         kill $TIP_PID 2>/dev/null || true
         ccache -s || true
+
+        # Authentic PBRP 4.0 CI Verification Gate (ZERO YARP/gui2, real PBRP XML UI + DT2W!)
+        ROOT="out/target/product/${DEVICE_NAME}/recovery/root"
+        echo "=== Authentic PBRP Verification Gate ==="
+        test -f "$ROOT/twres/ui.xml"
+        test -f "$ROOT/twres/splash.xml"
+        test -f "$ROOT/twres/extras.xml"
+        test -f "$ROOT/twres/portrait.xml"
+        test -f "$ROOT/twres/fonts/pb.ttf"
+        test -x "$ROOT/system/bin/xiaomi_touch_dt2w"
+        test -f "$ROOT/platform/sm8750/overlay/system/bin/postscreenblank.sh"
+        grep -q "PitchBlack Recovery" "$ROOT/twres/splash.xml"
+        strings "$ROOT/system/bin/recovery" | grep -q "Starting PitchBlack Recovery"
+        if strings "$ROOT/system/bin/recovery" | grep -q "YARP"; then
+          echo "ERROR: YARP string found in recovery binary!"
+          exit 1
+        fi
+        if readelf -d "$ROOT/system/bin/recovery" | grep -Eq "libgui2|liblvgl"; then
+          echo "ERROR: libgui2/liblvgl still linked in recovery binary!"
+          exit 1
+        fi
+        echo "AUTHENTIC_PBRP_CI_GATE=PASS (ZERO YARP, ZERO gui2/lvgl, twres XML + pb.ttf + xiaomi_touch_dt2w present)"
+
         OUT_IMG="out/target/product/${DEVICE_NAME}/${BUILD_PARTITION}.img"
         ls -lh "$OUT_IMG"
         cp "$OUT_IMG" "out/target/product/${DEVICE_NAME}/recovery_PBRP.img"
