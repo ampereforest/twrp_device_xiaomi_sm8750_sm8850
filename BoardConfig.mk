@@ -181,14 +181,16 @@ TW_CUSTOM_CPU_TEMP_PATH := "/dev/twrp_cpu_temp"
 TW_BACKUP_EXCLUSIONS := /data/fonts,/data/adb/ap,/data/adb/ksu
 
 # OrangeFox Recovery (fox_16.0) configuration for Xiaomi 15 (dada / sm8750, 1200x2670)
+# Official dada DevicesAndroidOverlay: status_bar_height_portrait=140px, rounded_corner_radius=134px,
+# cutout M 0,0 H -34 V 140 H 34 V 0 H 0 Z (1080x2400 theme scale: 1.1111x W, 1.1125x H -> 126->140px, 92->102px)
 OF_AB_DEVICE_WITH_RECOVERY_PARTITION := 1
 FOX_AB_DEVICE := 1
 FOX_VIRTUAL_AB_DEVICE := 1
 OF_USE_DMCTL := 1
 OF_SCREEN_H := 2400
-OF_STATUS_H := 100
-OF_STATUS_INDENT_LEFT := 48
-OF_STATUS_INDENT_RIGHT := 48
+OF_STATUS_H := 126
+OF_STATUS_INDENT_LEFT := 92
+OF_STATUS_INDENT_RIGHT := 92
 OF_CLOCK_POS := 1
 OF_HIDE_NOTCH := 1
 OF_ALLOW_DISABLE_NAVBAR := 0

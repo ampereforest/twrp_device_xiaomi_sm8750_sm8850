@@ -154,24 +154,35 @@ jobs:
         kill $TIP_PID 2>/dev/null || true
         rm -rf .repo prebuilts/clang/host/darwin-x86 prebuilts/rust/darwin-x86 prebuilts/go/darwin-x86 device/xiaomi/mondrian device/xiaomi/sm84xx-common 2>/dev/null || true
 
-        # Enable hardware Tap-to-Wake (KEY_WAKEUP emitted by xiaomi_touch.ko LPWG Touch_Doubletap_Mode=14)
+        # Enable hardware Tap-to-Wake (identical to live-verified PBRP-16.0):
+        # wake cleanly on KEY_WAKEUP (143), KEY_GOTO (354), OR screen-off EV_ABS tap BEFORE switch(ev.type).
         python3 - <<'PYEOF'
         from pathlib import Path
         p = Path("bootable/recovery/gui/gui.cpp")
         txt = p.read_text(encoding="utf-8")
-        anchor = "#ifndef TW_NO_SCREEN_BLANK\n\tif (!blankTimer.isScreenOff()) {"
+        anchor = "\tswitch (ev.type)\n\t{\n\tcase EV_ABS:\n\t\tprocess_EV_ABS(ev);"
         patch = (
-            "\tif (ev.type == EV_KEY && ev.code == KEY_WAKEUP && ev.value == 1) {\n"
-            "\t\tif (blankTimer.isScreenOff()) {\n"
+            "#ifndef TW_NO_SCREEN_BLANK\n"
+            "\tif (blankTimer.isScreenOff()) {\n"
+            "\t\tif (ev.type == EV_KEY && (ev.code == KEY_WAKEUP || ev.code == KEY_GOTO)) {\n"
+            "\t\t\tif (ev.value == 1) {\n"
+            "\t\t\t\tblankTimer.resetTimerAndUnblank();\n"
+            "\t\t\t}\n"
+            "\t\t\treturn true;\n"
+            "\t\t}\n"
+            "\t\tif (ev.type == EV_ABS && ev.code != 0) {\n"
+            "\t\t\ttouch_status = TS_NONE;\n"
+            "\t\t\tstate = AS_NO_ACTION;\n"
             "\t\t\tblankTimer.resetTimerAndUnblank();\n"
             "\t\t\treturn true;\n"
             "\t\t}\n"
-            "\t}\n\n"
+            "\t}\n"
+            "#endif\n\n"
             + anchor
         )
         assert txt.count(anchor) == 1, f"Expected 1 anchor in gui.cpp, got {txt.count(anchor)}"
         p.write_text(txt.replace(anchor, patch, 1), encoding="utf-8")
-        print("[OK] Patched bootable/recovery/gui/gui.cpp for hardware DT2W KEY_WAKEUP wake")
+        print("[OK] Patched bootable/recovery/gui/gui.cpp with 3-way DT2W (KEY_WAKEUP/KEY_GOTO/EV_ABS)")
         PYEOF
         df -h . /
 
