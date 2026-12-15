@@ -5,9 +5,7 @@
 #
 
 PRODUCT_MAKEFILES := \
-    $(LOCAL_DIR)/pb_sm8750.mk \
     $(LOCAL_DIR)/twrp_sm8750.mk
 
 COMMON_LUNCH_CHOICES := \
-    pb_sm8750-bp2a-eng \
     twrp_sm8750-bp2a-eng

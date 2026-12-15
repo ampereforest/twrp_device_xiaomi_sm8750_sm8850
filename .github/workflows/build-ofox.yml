@@ -1,27 +1,19 @@
-name: PBRP 16.0 Builder (SM8750)
+name: OrangeFox 16.0 Builder (SM8750)
 
 on:
   push:
     branches:
-      - PBRP-16.0
+      - OrangeFox-16.0
   workflow_dispatch:
     inputs:
       MANIFEST_URL:
-        description: "Base recovery manifest url (Android 16/17 decrypt)"
+        description: "Official OrangeFox Android 16 manifest url"
         required: true
-        default: "https://github.com/TWRP-Test/platform_manifest_twrp_aosp"
+        default: "https://gitlab.com/OrangeFox/Manifest.git"
       MANIFEST_BRANCH:
-        description: "Base recovery manifest branch"
+        description: "OrangeFox manifest branch"
         required: true
-        default: "twrp-16.0"
-      PBRP_RECOVERY_URL:
-        description: "Authentic PBRP 4.0 Android 16/17 bootable/recovery url (zero gui2/YARP)"
-        required: true
-        default: "https://github.com/ampereforest/android_bootable_recovery_pbrp"
-      PBRP_RECOVERY_BRANCH:
-        description: "Authentic PBRP recovery branch"
-        required: true
-        default: "pbrp-16.0"
+        default: "fox_16.0"
       DEVICE_TREE_URL:
         description: "Device tree url"
         required: true
@@ -29,7 +21,7 @@ on:
       DEVICE_TREE_BRANCH:
         description: "Device tree branch"
         required: true
-        default: "PBRP-16.0"
+        default: "OrangeFox-16.0"
       DEVICE_PATH:
         description: "Device path under device/"
         required: true
@@ -39,16 +31,16 @@ on:
         required: true
         default: "sm8750"
       LUNCH_TARGET:
-        description: "lunch target (default pb_sm8750-bp2a-eng)"
+        description: "lunch target (default twrp_sm8750-bp2a-eng)"
         required: false
-        default: "pb_sm8750-bp2a-eng"
+        default: "twrp_sm8750-bp2a-eng"
       BUILD_PARTITION:
         description: "Build partition"
         required: true
         default: "recovery"
 
 concurrency:
-  group: pbrp-${{ github.ref }}
+  group: ofox-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -59,21 +51,17 @@ jobs:
     steps:
     - name: Show build info
       run: |
-        MANIFEST_URL="${{ github.event.inputs.MANIFEST_URL || 'https://github.com/TWRP-Test/platform_manifest_twrp_aosp' }}"
-        MANIFEST_BRANCH="${{ github.event.inputs.MANIFEST_BRANCH || 'twrp-16.0' }}"
-        PBRP_RECOVERY_URL="${{ github.event.inputs.PBRP_RECOVERY_URL || 'https://github.com/ampereforest/android_bootable_recovery_pbrp' }}"
-        PBRP_RECOVERY_BRANCH="${{ github.event.inputs.PBRP_RECOVERY_BRANCH || 'pbrp-16.0' }}"
+        MANIFEST_URL="${{ github.event.inputs.MANIFEST_URL || 'https://gitlab.com/OrangeFox/Manifest.git' }}"
+        MANIFEST_BRANCH="${{ github.event.inputs.MANIFEST_BRANCH || 'fox_16.0' }}"
         DEVICE_TREE_URL="${{ github.event.inputs.DEVICE_TREE_URL || 'https://github.com/ampereforest/twrp_device_xiaomi_sm8750_sm8850' }}"
-        DEVICE_TREE_BRANCH="${{ github.event.inputs.DEVICE_TREE_BRANCH || 'PBRP-16.0' }}"
+        DEVICE_TREE_BRANCH="${{ github.event.inputs.DEVICE_TREE_BRANCH || 'OrangeFox-16.0' }}"
         DEVICE_PATH="${{ github.event.inputs.DEVICE_PATH || 'xiaomi/sm8750' }}"
         DEVICE_NAME="${{ github.event.inputs.DEVICE_NAME || 'sm8750' }}"
-        LUNCH_TARGET="${{ github.event.inputs.LUNCH_TARGET || 'pb_sm8750-bp2a-eng' }}"
+        LUNCH_TARGET="${{ github.event.inputs.LUNCH_TARGET || 'twrp_sm8750-bp2a-eng' }}"
         BUILD_PARTITION="${{ github.event.inputs.BUILD_PARTITION || 'recovery' }}"
         {
           echo "MANIFEST_URL=$MANIFEST_URL"
           echo "MANIFEST_BRANCH=$MANIFEST_BRANCH"
-          echo "PBRP_RECOVERY_URL=$PBRP_RECOVERY_URL"
-          echo "PBRP_RECOVERY_BRANCH=$PBRP_RECOVERY_BRANCH"
           echo "DEVICE_TREE_URL=$DEVICE_TREE_URL"
           echo "DEVICE_TREE_BRANCH=$DEVICE_TREE_BRANCH"
           echo "DEVICE_PATH=$DEVICE_PATH"
@@ -85,9 +73,8 @@ jobs:
         {
           echo 'BUILD_INFO<<EOF'
           echo
-          echo "PitchBlack Recovery Project (Authentic PBRP 4.0 XML UI, ZERO YARP/gui2)"
-          echo "Base manifest: $MANIFEST_URL ($MANIFEST_BRANCH)"
-          echo "PBRP recovery: $PBRP_RECOVERY_URL ($PBRP_RECOVERY_BRANCH)"
+          echo "OrangeFox Recovery Project (Official fox_16.0 + Xiaomi SM8750 DT2W & Android 17 Decrypt)"
+          echo "Manifest: $MANIFEST_URL ($MANIFEST_BRANCH)"
           echo "Device tree: $DEVICE_TREE_URL ($DEVICE_TREE_BRANCH)"
           echo "Lunch target: $LUNCH_TARGET"
           echo "Build date: $(date -u)"
@@ -124,18 +111,18 @@ jobs:
         sudo apt-get install -y --no-install-recommends \
           bc bison build-essential ccache curl flex git gnupg gperf \
           liblz4-tool libssl-dev libxml2 libxml2-utils lzop python-is-python3 \
-          rsync schedtool squashfs-tools xsltproc zip zlib1g-dev zstd \
+          rsync schedtool squashfs-tools xsltproc zip zlib1g-dev zstd cpio \
           "linux-modules-extra-$(uname -r)" zram-tools || \
         sudo apt-get install -y --no-install-recommends \
           bc bison build-essential ccache curl flex git gnupg gperf \
           liblz4-tool libssl-dev libxml2 libxml2-utils lzop python-is-python3 \
-          rsync schedtool squashfs-tools xsltproc zip zlib1g-dev zstd zram-tools
+          rsync schedtool squashfs-tools xsltproc zip zlib1g-dev zstd cpio zram-tools
         sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
         sudo chmod a+rx /usr/local/bin/repo
         git config --global user.name "${{ github.actor }}"
         git config --global user.email "${{ github.actor }}@users.noreply.github.com"
         git config --global color.ui false
-        sudo modprobe zram
+        sudo modprobe zram || true
         if [ -f /etc/default/zramswap ]; then
           sudo sed -i 's/^#*PERCENT=.*/PERCENT=90/' /etc/default/zramswap
           sudo sed -i 's/^#*PRIORITY=.*/PRIORITY=1000/' /etc/default/zramswap
@@ -153,34 +140,44 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ${{ github.workspace }}/.ccache
-        key: ccache-pbrp16-auth-${{ github.sha }}
+        key: ccache-ofox16-${{ github.sha }}
         restore-keys: |
-          ccache-pbrp16-auth-
-          ccache-twrp-
+          ccache-ofox16-
 
-    - name: Fast shallow sync + swap bootable/recovery to authentic PBRP 4.0 + vendor_pb
+    - name: Fast shallow sync OrangeFox fox_16.0 & apply DT2W KEY_WAKEUP wake handler
       run: |
         repo init -u "$MANIFEST_URL" -b "$MANIFEST_BRANCH" --depth=1
-        (while true; do echo "$(date +%T) Syncing source..."; sleep 60; done) &
+        (while true; do echo "$(date +%T) Syncing OrangeFox fox_16.0..."; df -h . /; sleep 60; done) &
         TIP_PID=$!
         repo sync -c --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune -j16
         kill $TIP_PID 2>/dev/null || true
-        rm -rf .repo prebuilts/clang/host/darwin-x86 prebuilts/rust/darwin-x86 prebuilts/go/darwin-x86 2>/dev/null || true
+        rm -rf .repo prebuilts/clang/host/darwin-x86 prebuilts/rust/darwin-x86 prebuilts/go/darwin-x86 device/xiaomi/mondrian device/xiaomi/sm84xx-common 2>/dev/null || true
 
-        # Replace bootable/recovery COMPLETELY with authentic PBRP 4.0 (classic XML UI, ZERO gui2/YARP)
-        rm -rf bootable/recovery
-        git clone --depth=1 "$PBRP_RECOVERY_URL" -b "$PBRP_RECOVERY_BRANCH" bootable/recovery
-
-        # Clone official PitchBlack vendor_pb metadata (keep config/version.mk; strip A14 soong/Android.mk/libfscrypt so A16 Soong/Kati stays clean)
-        rm -rf vendor/pb
-        git clone --depth=1 https://github.com/PitchBlackRecoveryProject/vendor_pb.git -b pb-14.0 vendor/pb
-        rm -rf vendor/pb/build vendor/pb/libfscrypt vendor/pb/dummy vendor/pb/Android.mk vendor/pb/sepolicy
+        # Enable hardware Tap-to-Wake (KEY_WAKEUP emitted by xiaomi_touch.ko LPWG Touch_Doubletap_Mode=14)
+        python3 - <<'PYEOF'
+        from pathlib import Path
+        p = Path("bootable/recovery/gui/gui.cpp")
+        txt = p.read_text(encoding="utf-8")
+        anchor = "#ifndef TW_NO_SCREEN_BLANK\n\tif (!blankTimer.isScreenOff()) {"
+        patch = (
+            "\tif (ev.type == EV_KEY && ev.code == KEY_WAKEUP && ev.value == 1) {\n"
+            "\t\tif (blankTimer.isScreenOff()) {\n"
+            "\t\t\tblankTimer.resetTimerAndUnblank();\n"
+            "\t\t\treturn true;\n"
+            "\t\t}\n"
+            "\t}\n\n"
+            + anchor
+        )
+        assert txt.count(anchor) == 1, f"Expected 1 anchor in gui.cpp, got {txt.count(anchor)}"
+        p.write_text(txt.replace(anchor, patch, 1), encoding="utf-8")
+        print("[OK] Patched bootable/recovery/gui/gui.cpp for hardware DT2W KEY_WAKEUP wake")
+        PYEOF
         df -h . /
 
-    - name: Setup device tree
+    - name: Setup SM8750 device tree
       run: |
         git clone --depth=1 "$DEVICE_TREE_URL" -b "$DEVICE_TREE_BRANCH" "device/$DEVICE_PATH"
-        ls -la "device/$DEVICE_PATH/pb_sm8750.mk" "device/$DEVICE_PATH/AndroidProducts.mk" "device/$DEVICE_PATH/touch_dt2w/xiaomi_touch_dt2w.c"
+        ls -la "device/$DEVICE_PATH/twrp_sm8750.mk" "device/$DEVICE_PATH/BoardConfig.mk" "device/$DEVICE_PATH/vendorsetup.sh" "device/$DEVICE_PATH/touch_dt2w/xiaomi_touch_dt2w.c"
 
     - name: Generate build info
       run: |
@@ -190,9 +187,9 @@ jobs:
         cat INFO.txt
       working-directory: device/${{ env.DEVICE_PATH }}
 
-    - name: Build authentic PBRP-16.0 recovery_PBRP.img
+    - name: Build authentic OrangeFox-16.0 recovery_OFOX.img
       run: |
-        source build/envsetup.sh
+        export FOX_BUILD_DEVICE="$DEVICE_NAME"
         export YARP_PLATFORM=sm8750
         export ALLOW_MISSING_DEPENDENCIES=true
         export USE_CCACHE=1
@@ -205,9 +202,10 @@ jobs:
         mkdir -p "$TMPDIR" "$CCACHE_DIR"
         ccache -M 4G
         ccache -z
+        source build/envsetup.sh
         lunch "$LUNCH_TARGET"
         renice -n 10 -p $$ >/dev/null 2>&1 || true
-        (while true; do echo "$(date +%T) Building authentic PBRP recoveryimage..."; free -h; df -h . /; sleep 60; done) &
+        (while true; do echo "$(date +%T) Building authentic OrangeFox recoveryimage..."; free -h; df -h . /; sleep 60; done) &
         TIP_PID=$!
         if command -v mka >/dev/null 2>&1; then
           mka "${BUILD_PARTITION}image" -j$(nproc --all) \
@@ -219,39 +217,36 @@ jobs:
         kill $TIP_PID 2>/dev/null || true
         ccache -s || true
 
-        # Authentic PBRP 4.0 CI Verification Gate (ZERO YARP/gui2, real PBRP XML UI + DT2W!)
+        # Authentic OrangeFox 16.0 CI Verification Gate (ZERO YARP/gui2, real OrangeFox UI + DT2W!)
         ROOT="out/target/product/${DEVICE_NAME}/recovery/root"
-        echo "=== Authentic PBRP Verification Gate ==="
+        echo "=== Authentic OrangeFox 16.0 Verification Gate ==="
         test -f "$ROOT/twres/ui.xml"
         test -f "$ROOT/twres/splash.xml"
-        test -f "$ROOT/twres/extras.xml"
-        test -f "$ROOT/twres/portrait.xml"
-        test -f "$ROOT/twres/fonts/pb.ttf"
         test -x "$ROOT/system/bin/xiaomi_touch_dt2w"
         test -f "$ROOT/platform/sm8750/overlay/system/bin/postscreenblank.sh"
-        grep -q "PitchBlack Recovery" "$ROOT/twres/splash.xml"
-        strings "$ROOT/system/bin/recovery" | grep -q "Starting PitchBlack Recovery"
+        grep -q "OrangeFox" "$ROOT/twres/splash.xml"
+        strings "$ROOT/system/bin/recovery" | grep -qi "OrangeFox"
         if strings "$ROOT/system/bin/recovery" | grep -q "YARP"; then
           echo "ERROR: YARP string found in recovery binary!"
           exit 1
         fi
         if readelf -d "$ROOT/system/bin/recovery" | grep -Eq "libgui2|liblvgl"; then
-          echo "ERROR: libgui2/liblvgl still linked in recovery binary!"
+          echo "ERROR: libgui2/liblvgl linked in recovery binary!"
           exit 1
         fi
-        echo "AUTHENTIC_PBRP_CI_GATE=PASS (ZERO YARP, ZERO gui2/lvgl, twres XML + pb.ttf + xiaomi_touch_dt2w present)"
+        echo "AUTHENTIC_OFOX_CI_GATE=PASS (ZERO YARP, ZERO gui2/lvgl, OrangeFox twres + xiaomi_touch_dt2w present)"
 
         OUT_IMG="out/target/product/${DEVICE_NAME}/${BUILD_PARTITION}.img"
         ls -lh "$OUT_IMG"
-        cp "$OUT_IMG" "out/target/product/${DEVICE_NAME}/recovery_PBRP.img"
-        sha256sum "out/target/product/${DEVICE_NAME}/recovery_PBRP.img" | tee "out/target/product/${DEVICE_NAME}/recovery_PBRP.img.sha256"
+        cp "$OUT_IMG" "out/target/product/${DEVICE_NAME}/recovery_OFOX.img"
+        sha256sum "out/target/product/${DEVICE_NAME}/recovery_OFOX.img" | tee "out/target/product/${DEVICE_NAME}/recovery_OFOX.img.sha256"
 
-    - name: Upload recovery_PBRP.img artifact
+    - name: Upload recovery_OFOX.img artifact
       uses: actions/upload-artifact@v4
       with:
-        name: pbrp-16.0-${{ env.DEVICE_NAME }}-${{ env.BUILD_DATE }}-${{ github.run_id }}
+        name: ofox-16.0-${{ env.DEVICE_NAME }}-${{ env.BUILD_DATE }}-${{ github.run_id }}
         path: |
-          out/target/product/${{ env.DEVICE_NAME }}/recovery_PBRP.img
-          out/target/product/${{ env.DEVICE_NAME }}/recovery_PBRP.img.sha256
+          out/target/product/${{ env.DEVICE_NAME }}/recovery_OFOX.img
+          out/target/product/${{ env.DEVICE_NAME }}/recovery_OFOX.img.sha256
           device/${{ env.DEVICE_PATH }}/INFO.txt
         retention-days: 14

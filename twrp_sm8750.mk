@@ -1,5 +1,6 @@
 #
-# Copyright (C) 2025 The Android Open Source Project
+# Copyright (C) 2025-2026 The Android Open Source Project
+# Copyright (C) 2026 OrangeFox Recovery Project
 #
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -14,6 +15,7 @@ PRODUCT_DEVICE := sm8750
 PRODUCT_NAME := twrp_sm8750
 PRODUCT_BRAND := Xiaomi
 PRODUCT_MANUFACTURER := Xiaomi
+PRODUCT_MODEL := Xiaomi 15
 
-# Theme
+# Theme alignment for 1200x2670 punch-hole display
 TW_STATUS_ICONS_ALIGN := center

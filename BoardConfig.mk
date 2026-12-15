@@ -180,10 +180,27 @@ TW_LOAD_PREBUILT_MODULES_AT_FIRST := true
 TW_CUSTOM_CPU_TEMP_PATH := "/dev/twrp_cpu_temp"
 TW_BACKUP_EXCLUSIONS := /data/fonts,/data/adb/ap,/data/adb/ksu
 
-# PitchBlack Recovery Project (PBRP-16.0) configuration
-PB_DISABLE_DEFAULT_DM_VERITY := true
-PB_DISABLE_DEFAULT_TREBLE_COMP := true
-PB_DISABLE_DEFAULT_PATCH_AVB2 := true
-PB_TORCH_PATH := "/sys/class/leds/led:torch_0"
-MAINTAINER := "ampereforest"
+# OrangeFox Recovery (fox_16.0) configuration for Xiaomi 15 (dada / sm8750, 1200x2670)
+OF_AB_DEVICE_WITH_RECOVERY_PARTITION := 1
+OF_VIRTUAL_AB_DEVICE := 1
+OF_USE_DMCTL := 1
+OF_SCREEN_H := 2400
+OF_STATUS_H := 100
+OF_STATUS_INDENT_LEFT := 48
+OF_STATUS_INDENT_RIGHT := 48
+OF_CLOCK_POS := 1
+OF_HIDE_NOTCH := 1
+OF_ALLOW_DISABLE_NAVBAR := 0
+OF_ENABLE_HAPTICS := 1
+OF_ENABLE_WLAN := 1
+OF_FLASHLIGHT_ENABLE := 1
+OF_FL_PATH1 := "/sys/class/leds/led:torch_0"
+OF_QUICK_BACKUP_LIST := /data;/boot;/dtbo;
+OF_MAINTAINER := "ampereforest"
+FOX_BUILD_TYPE := "Unofficial"
+FOX_USE_BASH_SHELL := 1
+FOX_USE_NANO_EDITOR := 1
+FOX_USE_TAR_BINARY := 1
+FOX_USE_SED_BINARY := 1
+FOX_ENABLE_APP_MANAGER := 1
 TW_DEVICE_VERSION := "-dada"
