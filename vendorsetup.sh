@@ -8,10 +8,8 @@ if [ "$1" = "$FDEVICE" ] || [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
     export FOX_AB_DEVICE=1
     export FOX_VIRTUAL_AB_DEVICE=1
     export OF_AB_DEVICE_WITH_RECOVERY_PARTITION=1
-    export OF_VIRTUAL_AB_DEVICE=1
     export OF_USE_DMCTL=1
     export FOX_USE_BASH_SHELL=1
-    export FOX_USE_NANO_EDITOR=1
     export FOX_USE_TAR_BINARY=1
     export FOX_USE_SED_BINARY=1
     export FOX_ENABLE_APP_MANAGER=1

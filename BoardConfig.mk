@@ -182,7 +182,8 @@ TW_BACKUP_EXCLUSIONS := /data/fonts,/data/adb/ap,/data/adb/ksu
 
 # OrangeFox Recovery (fox_16.0) configuration for Xiaomi 15 (dada / sm8750, 1200x2670)
 OF_AB_DEVICE_WITH_RECOVERY_PARTITION := 1
-OF_VIRTUAL_AB_DEVICE := 1
+FOX_AB_DEVICE := 1
+FOX_VIRTUAL_AB_DEVICE := 1
 OF_USE_DMCTL := 1
 OF_SCREEN_H := 2400
 OF_STATUS_H := 100
@@ -199,7 +200,6 @@ OF_QUICK_BACKUP_LIST := /data;/boot;/dtbo;
 OF_MAINTAINER := "ampereforest"
 FOX_BUILD_TYPE := "Unofficial"
 FOX_USE_BASH_SHELL := 1
-FOX_USE_NANO_EDITOR := 1
 FOX_USE_TAR_BINARY := 1
 FOX_USE_SED_BINARY := 1
 FOX_ENABLE_APP_MANAGER := 1
