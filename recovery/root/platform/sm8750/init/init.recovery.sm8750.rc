@@ -173,6 +173,13 @@ on property:twrp.modules.loaded=true && property:twrp.storage.ready=1
 on property:twrp.vendor.visible=1
     mount none /firmware /vendor/firmware_mnt bind
 
+# Official OrangeFox fox_16.0 bootable/recovery does not set twrp.storage.ready=1
+# (unlike YARP/TWRP). Publish it once ramdisk vendor libs and super symlinks are
+# ready so qseecomd, gatekeeper, eSE, Thales weaver, prepdecrypt, KeyMint, and
+# vibratorfeature start automatically on cold boot without manual intervention.
+on property:twrp.vendor.visible=1 && property:twrp.super.symlinks_created=true
+    setprop twrp.storage.ready 1
+
 service twrp.load-touch-haptics /system/bin/load-recovery-modules.sh async
     user root
     group root
