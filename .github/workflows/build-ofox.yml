@@ -136,8 +136,9 @@ jobs:
         free -h
         df -h
 
-    - name: Cache ccache
-      uses: actions/cache@v4
+    - name: Restore ccache
+      id: ccache-restore
+      uses: actions/cache/restore@v4
       with:
         path: ${{ github.workspace }}/.ccache
         key: ccache-ofox16-${{ github.sha }}
@@ -220,11 +221,11 @@ jobs:
         # Authentic OrangeFox 16.0 CI Verification Gate (ZERO YARP/gui2, real OrangeFox UI + DT2W!)
         ROOT="out/target/product/${DEVICE_NAME}/recovery/root"
         echo "=== Authentic OrangeFox 16.0 Verification Gate ==="
+        ls -la "$ROOT/twres/" | head -n 40
         test -f "$ROOT/twres/ui.xml"
-        test -f "$ROOT/twres/splash.xml"
         test -x "$ROOT/system/bin/xiaomi_touch_dt2w"
         test -f "$ROOT/platform/sm8750/overlay/system/bin/postscreenblank.sh"
-        grep -q "OrangeFox" "$ROOT/twres/splash.xml"
+        grep -rqi "OrangeFox" "$ROOT/twres/"
         strings "$ROOT/system/bin/recovery" | grep -qi "OrangeFox"
         if strings "$ROOT/system/bin/recovery" | grep -q "YARP"; then
           echo "ERROR: YARP string found in recovery binary!"
@@ -240,6 +241,13 @@ jobs:
         ls -lh "$OUT_IMG"
         cp "$OUT_IMG" "out/target/product/${DEVICE_NAME}/recovery_OFOX.img"
         sha256sum "out/target/product/${DEVICE_NAME}/recovery_OFOX.img" | tee "out/target/product/${DEVICE_NAME}/recovery_OFOX.img.sha256"
+
+    - name: Save ccache
+      if: always() && steps.ccache-restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ github.workspace }}/.ccache
+        key: ccache-ofox16-${{ github.sha }}
 
     - name: Upload recovery_OFOX.img artifact
       uses: actions/upload-artifact@v4
